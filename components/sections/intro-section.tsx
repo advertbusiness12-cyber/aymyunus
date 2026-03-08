@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronDown, Github, Linkedin, Mail, MousePointer2 } from 'lucide-react'
+import { ChevronDown, Github, Linkedin, Mail } from 'lucide-react'
+import Image from 'next/image'
 
 interface IntroSectionProps {
   isActive: boolean
@@ -84,6 +85,58 @@ export function IntroSection({ isActive, onScrollDown }: IntroSectionProps) {
         transition={{ delay: 0.3, duration: 0.8 }}
         className="max-w-4xl relative z-10"
       >
+        {/* Profile Image */}
+        <motion.div
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
+          className="relative mx-auto mb-6 w-32 h-32 md:w-40 md:h-40"
+        >
+          {/* Animated border ring */}
+          <motion.div
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: 'conic-gradient(from 0deg, var(--primary), var(--secondary), var(--accent), var(--primary))',
+              padding: '3px',
+            }}
+            animate={{ rotate: 360 }}
+            transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+          >
+            <div className="w-full h-full rounded-full bg-background" />
+          </motion.div>
+          
+          {/* Profile image */}
+          <div className="absolute inset-1 rounded-full overflow-hidden">
+            <Image
+              src="/images/profile.jpg"
+              alt="Aliyu Yunus Muhammad"
+              fill
+              className="object-cover"
+              priority
+            />
+          </div>
+          
+          {/* Glow effect */}
+          <motion.div
+            className="absolute inset-0 rounded-full"
+            animate={{
+              boxShadow: [
+                '0 0 20px rgba(0, 212, 255, 0.3)',
+                '0 0 40px rgba(0, 212, 255, 0.5)',
+                '0 0 20px rgba(0, 212, 255, 0.3)',
+              ],
+            }}
+            transition={{ duration: 2, repeat: Infinity }}
+          />
+          
+          {/* Online status indicator */}
+          <motion.div
+            className="absolute bottom-2 right-2 w-4 h-4 bg-green-500 rounded-full border-2 border-background"
+            animate={{ scale: [1, 1.2, 1] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          />
+        </motion.div>
+
         {/* Greeting with typewriter effect */}
         <motion.p
           initial={{ opacity: 0 }}

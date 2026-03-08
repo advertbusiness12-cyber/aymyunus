@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 interface LoadingScreenProps {
   onComplete: () => void
+  isReturningUser?: boolean
 }
 
 // Animated particles for loading screen
@@ -87,14 +88,19 @@ function GlitchText({ text }: { text: string }) {
   )
 }
 
-export function LoadingScreen({ onComplete }: LoadingScreenProps) {
+export function LoadingScreen({ onComplete, isReturningUser = false }: LoadingScreenProps) {
   const [progress, setProgress] = useState(0)
   const [isComplete, setIsComplete] = useState(false)
   const [loadingText, setLoadingText] = useState('Initializing')
 
   // Loading text rotation
   useEffect(() => {
-    const texts = [
+    const texts = isReturningUser ? [
+      'Welcome Back',
+      'Restoring Session',
+      'Loading Assets',
+      'Almost Ready',
+    ] : [
       'Initializing',
       'Loading 3D Assets',
       'Building City',
@@ -107,7 +113,7 @@ export function LoadingScreen({ onComplete }: LoadingScreenProps) {
       setLoadingText(texts[index])
     }, 500)
     return () => clearInterval(interval)
-  }, [])
+  }, [isReturningUser])
 
   useEffect(() => {
     const duration = 3000 // 3 seconds

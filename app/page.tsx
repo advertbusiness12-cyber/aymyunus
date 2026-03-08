@@ -6,8 +6,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { LoadingScreen } from '@/components/ui/loading-screen'
 import { CustomCursor } from '@/components/ui/custom-cursor'
 import { Navigation } from '@/components/ui/navigation'
-import { SoundController } from '@/components/ui/sound-controller'
-import { ScrollIndicator } from '@/components/ui/scroll-indicator'
+import { PSController } from '@/components/ui/ps-controller'
+import { VoiceNarration } from '@/components/ui/voice-narration'
 import { IntroSection } from '@/components/sections/intro-section'
 import { AboutSection } from '@/components/sections/about-section'
 import { ProjectsSection } from '@/components/sections/projects-section'
@@ -22,15 +22,81 @@ const Scene = dynamic(() => import('@/components/three/scene').then((mod) => mod
 
 const SECTION_COUNT = 5
 const SECTION_NAMES = ['Intro', 'About', 'Projects', 'Skills', 'Contact']
+const STORAGE_KEY = 'portfolio_session'
+const SESSION_EXPIRY = 24 * 60 * 60 * 1000 // 24 hours
+
+interface SessionData {
+  currentSection: number
+  voiceEnabled: boolean
+  timestamp: number
+  hasVisited: boolean
+}
+
+function getStoredSession(): SessionData | null {
+  if (typeof window === 'undefined') return null
+  
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (!stored) return null
+    
+    const data: SessionData = JSON.parse(stored)
+    
+    // Check if session has expired
+    if (Date.now() - data.timestamp > SESSION_EXPIRY) {
+      localStorage.removeItem(STORAGE_KEY)
+      return null
+    }
+    
+    return data
+  } catch {
+    return null
+  }
+}
+
+function saveSession(data: Partial<SessionData>) {
+  if (typeof window === 'undefined') return
+  
+  try {
+    const existing = getStoredSession()
+    const newData: SessionData = {
+      currentSection: data.currentSection ?? existing?.currentSection ?? 0,
+      voiceEnabled: data.voiceEnabled ?? existing?.voiceEnabled ?? false,
+      timestamp: Date.now(),
+      hasVisited: true,
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(newData))
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true)
   const [currentSection, setCurrentSection] = useState(0)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
-  const [showScrollHint, setShowScrollHint] = useState(true)
+  const [voiceEnabled, setVoiceEnabled] = useState(false)
+  const [isReturningUser, setIsReturningUser] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Restore session on mount
+  useEffect(() => {
+    const session = getStoredSession()
+    if (session && session.hasVisited) {
+      setCurrentSection(session.currentSection)
+      setScrollProgress(session.currentSection / (SECTION_COUNT - 1))
+      setVoiceEnabled(session.voiceEnabled)
+      setIsReturningUser(true)
+    }
+  }, [])
+
+  // Save session when section or voice changes
+  useEffect(() => {
+    if (!isLoading) {
+      saveSession({ currentSection, voiceEnabled })
+    }
+  }, [currentSection, voiceEnabled, isLoading])
 
   // Handle loading complete
   const handleLoadingComplete = useCallback(() => {
@@ -42,7 +108,11 @@ export default function Home() {
     const clampedIndex = Math.max(0, Math.min(sectionIndex, SECTION_COUNT - 1))
     setCurrentSection(clampedIndex)
     setScrollProgress(clampedIndex / (SECTION_COUNT - 1))
-    setShowScrollHint(false)
+  }, [])
+
+  // Toggle voice narration
+  const toggleVoice = useCallback(() => {
+    setVoiceEnabled(prev => !prev)
   }, [])
 
   // Handle scroll/wheel events for section navigation
@@ -61,14 +131,11 @@ export default function Home() {
         setIsScrolling(true)
         
         if (delta > 0 && currentSection < SECTION_COUNT - 1) {
-          // Scroll down
           navigateToSection(currentSection + 1)
         } else if (delta < 0 && currentSection > 0) {
-          // Scroll up
           navigateToSection(currentSection - 1)
         }
 
-        // Reset scrolling state after animation
         if (scrollTimeoutRef.current) {
           clearTimeout(scrollTimeoutRef.current)
         }
@@ -129,7 +196,6 @@ export default function Home() {
           scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 1000)
         }
       } else if (e.key >= '1' && e.key <= '5') {
-        // Number keys for quick navigation
         e.preventDefault()
         const sectionIndex = parseInt(e.key) - 1
         navigateToSection(sectionIndex)
@@ -161,7 +227,12 @@ export default function Home() {
     <main ref={containerRef} className="relative w-full h-screen overflow-hidden bg-background">
       {/* Loading screen */}
       <AnimatePresence>
-        {isLoading && <LoadingScreen onComplete={handleLoadingComplete} />}
+        {isLoading && (
+          <LoadingScreen 
+            onComplete={handleLoadingComplete}
+            isReturningUser={isReturningUser}
+          />
+        )}
       </AnimatePresence>
 
       {/* Custom cursor (desktop only) */}
@@ -201,8 +272,8 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Scroll Indicator */}
-            <ScrollIndicator 
+            {/* PS Controller Navigation */}
+            <PSController 
               currentSection={currentSection}
               totalSections={SECTION_COUNT}
               onNavigate={navigateToSection}
@@ -243,8 +314,12 @@ export default function Home() {
               )}
             </AnimatePresence>
 
-            {/* Sound controller */}
-            <SoundController />
+            {/* Voice Narration (optional) */}
+            <VoiceNarration 
+              currentSection={currentSection}
+              isEnabled={voiceEnabled}
+              onToggle={toggleVoice}
+            />
 
             {/* Keyboard hints */}
             <motion.div
@@ -262,6 +337,26 @@ export default function Home() {
                 <span>Next</span>
               </div>
             </motion.div>
+
+            {/* Welcome back message for returning users */}
+            <AnimatePresence>
+              {isReturningUser && !isLoading && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ delay: 1 }}
+                  className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40"
+                  onAnimationComplete={() => {
+                    setTimeout(() => setIsReturningUser(false), 3000)
+                  }}
+                >
+                  <div className="glass px-4 py-2 rounded-full text-sm text-primary">
+                    Welcome back! Continuing from {SECTION_NAMES[currentSection]}...
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       )}
