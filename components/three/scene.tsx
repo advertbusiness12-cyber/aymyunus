@@ -8,9 +8,10 @@ import { CameraController } from './camera-controller'
 interface SceneProps {
   scrollProgress: number
   currentSection: number
+  onSectionClick?: (section: number) => void
 }
 
-export function Scene({ scrollProgress, currentSection }: SceneProps) {
+export function Scene({ scrollProgress, currentSection, onSectionClick }: SceneProps) {
   return (
     <div className="fixed inset-0 w-full h-full">
       <Canvas
@@ -50,7 +51,7 @@ export function Scene({ scrollProgress, currentSection }: SceneProps) {
         <pointLight position={[0, 10, -100]} color="#ff6600" intensity={0.4} distance={50} />
         
         <Suspense fallback={null}>
-          <CityScene />
+          <CityScene onSectionClick={onSectionClick} />
           <CameraController scrollProgress={scrollProgress} currentSection={currentSection} />
         </Suspense>
       </Canvas>

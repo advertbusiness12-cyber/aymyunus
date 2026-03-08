@@ -2,11 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { LoadingScreen } from '@/components/ui/loading-screen'
 import { CustomCursor } from '@/components/ui/custom-cursor'
 import { Navigation } from '@/components/ui/navigation'
 import { SoundController } from '@/components/ui/sound-controller'
+import { ScrollIndicator } from '@/components/ui/scroll-indicator'
 import { IntroSection } from '@/components/sections/intro-section'
 import { AboutSection } from '@/components/sections/about-section'
 import { ProjectsSection } from '@/components/sections/projects-section'
@@ -20,12 +21,14 @@ const Scene = dynamic(() => import('@/components/three/scene').then((mod) => mod
 })
 
 const SECTION_COUNT = 5
+const SECTION_NAMES = ['Intro', 'About', 'Projects', 'Skills', 'Contact']
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true)
   const [currentSection, setCurrentSection] = useState(0)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
+  const [showScrollHint, setShowScrollHint] = useState(true)
   const containerRef = useRef<HTMLDivElement>(null)
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -39,6 +42,7 @@ export default function Home() {
     const clampedIndex = Math.max(0, Math.min(sectionIndex, SECTION_COUNT - 1))
     setCurrentSection(clampedIndex)
     setScrollProgress(clampedIndex / (SECTION_COUNT - 1))
+    setShowScrollHint(false)
   }, [])
 
   // Handle scroll/wheel events for section navigation
@@ -110,7 +114,7 @@ export default function Home() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isScrolling) return
 
-      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
         e.preventDefault()
         if (currentSection < SECTION_COUNT - 1) {
           setIsScrolling(true)
@@ -124,6 +128,11 @@ export default function Home() {
           navigateToSection(currentSection - 1)
           scrollTimeoutRef.current = setTimeout(() => setIsScrolling(false), 1000)
         }
+      } else if (e.key >= '1' && e.key <= '5') {
+        // Number keys for quick navigation
+        e.preventDefault()
+        const sectionIndex = parseInt(e.key) - 1
+        navigateToSection(sectionIndex)
       }
     }
 
@@ -143,6 +152,11 @@ export default function Home() {
     }
   }, [isLoading, isScrolling, currentSection, navigateToSection])
 
+  // Handle 3D object clicks
+  const handleSectionClick = useCallback((section: number) => {
+    navigateToSection(section)
+  }, [navigateToSection])
+
   return (
     <main ref={containerRef} className="relative w-full h-screen overflow-hidden bg-background">
       {/* Loading screen */}
@@ -155,7 +169,11 @@ export default function Home() {
 
       {/* 3D Scene */}
       {!isLoading && (
-        <Scene scrollProgress={scrollProgress} currentSection={currentSection} />
+        <Scene 
+          scrollProgress={scrollProgress} 
+          currentSection={currentSection}
+          onSectionClick={handleSectionClick}
+        />
       )}
 
       {/* Content sections */}
@@ -165,36 +183,101 @@ export default function Home() {
             {/* Navigation */}
             <Navigation currentSection={currentSection} onNavigate={navigateToSection} />
 
+            {/* Section indicator */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="fixed top-6 left-1/2 -translate-x-1/2 z-30"
+            >
+              <div className="glass px-4 py-2 rounded-full flex items-center gap-3">
+                <span className="text-xs font-mono text-muted-foreground">SECTION</span>
+                <span className="text-sm font-bold text-primary">{String(currentSection + 1).padStart(2, '0')}</span>
+                <span className="text-muted-foreground">/</span>
+                <span className="text-xs text-muted-foreground">{String(SECTION_COUNT).padStart(2, '0')}</span>
+                <span className="hidden md:inline text-xs text-muted-foreground ml-2">
+                  {SECTION_NAMES[currentSection]}
+                </span>
+              </div>
+            </motion.div>
+
+            {/* Scroll Indicator */}
+            <ScrollIndicator 
+              currentSection={currentSection}
+              totalSections={SECTION_COUNT}
+              onNavigate={navigateToSection}
+            />
+
             {/* Sections */}
             <AnimatePresence mode="wait">
-              <IntroSection 
-                key="intro"
-                isActive={currentSection === 0} 
-                onScrollDown={() => navigateToSection(1)}
-              />
-              <AboutSection 
-                key="about"
-                isActive={currentSection === 1} 
-              />
-              <ProjectsSection 
-                key="projects"
-                isActive={currentSection === 2} 
-              />
-              <SkillsSection 
-                key="skills"
-                isActive={currentSection === 3} 
-              />
-              <ContactSection 
-                key="contact"
-                isActive={currentSection === 4} 
-              />
+              {currentSection === 0 && (
+                <IntroSection 
+                  key="intro"
+                  isActive={currentSection === 0} 
+                  onScrollDown={() => navigateToSection(1)}
+                />
+              )}
+              {currentSection === 1 && (
+                <AboutSection 
+                  key="about"
+                  isActive={currentSection === 1} 
+                />
+              )}
+              {currentSection === 2 && (
+                <ProjectsSection 
+                  key="projects"
+                  isActive={currentSection === 2} 
+                />
+              )}
+              {currentSection === 3 && (
+                <SkillsSection 
+                  key="skills"
+                  isActive={currentSection === 3} 
+                />
+              )}
+              {currentSection === 4 && (
+                <ContactSection 
+                  key="contact"
+                  isActive={currentSection === 4} 
+                />
+              )}
             </AnimatePresence>
 
             {/* Sound controller */}
             <SoundController />
+
+            {/* Keyboard hints */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 2 }}
+              className="fixed bottom-6 left-6 z-30 hidden lg:flex items-center gap-4 text-xs text-muted-foreground"
+            >
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 rounded glass text-primary">1-5</kbd>
+                <span>Quick Nav</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <kbd className="px-2 py-1 rounded glass text-primary">Space</kbd>
+                <span>Next</span>
+              </div>
+            </motion.div>
           </div>
         </div>
       )}
+
+      {/* Transition overlay */}
+      <AnimatePresence>
+        {isScrolling && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-5 pointer-events-none bg-gradient-to-b from-background/20 via-transparent to-background/20"
+          />
+        )}
+      </AnimatePresence>
     </main>
   )
 }
